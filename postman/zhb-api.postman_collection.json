@@ -1,0 +1,124 @@
+{
+  "info": {
+    "name": "ZHB Inventory API (Flutter app contract)",
+    "description": "Contract consumed by the zhb-inventory-app Flutter app. Dedupe rule: same barcode updates stock on the existing product instead of creating a new one. WebSocket /ws?token= pushes invoice.* events.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000/api/v1" },
+    { "key": "deviceToken", "value": "zhb-shared-device-token" },
+    { "key": "invoiceId", "value": "1041" },
+    { "key": "scannedCode", "value": "8712345678901" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{deviceToken}}" }]
+  },
+  "item": [
+    {
+      "name": "Inventory",
+      "item": [
+        {
+          "name": "Create product (barcode-dedupe)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{deviceToken}}" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/inventory/products", "host": ["{{baseUrl}}"], "path": ["inventory", "products"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Shell Helix Ultra 5W-30 4L\",\n  \"brand\": \"Shell\",\n  \"category\": \"Oil\",\n  \"sku\": \"ZHB-12925\",\n  \"part_number\": \"\",\n  \"barcode\": \"8712345678901\",\n  \"smart_vision_code\": \"4829\",\n  \"purchase_price\": 5000,\n  \"selling_price\": 6500,\n  \"default_discount_percent\": 0,\n  \"opening_quantity\": 10,\n  \"min_stock_alert_level\": 5,\n  \"supplier\": null,\n  \"photos\": []\n}"
+            },
+            "description": "created=true -> new product. created=false -> barcode matched an existing product; opening_quantity was ADDED to its stock."
+          }
+        },
+        {
+          "name": "Lookup scanned code (barcode | smart vision)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{deviceToken}}" }] },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/inventory/products/lookup?code={{scannedCode}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["inventory", "products", "lookup"],
+              "query": [{ "key": "code", "value": "{{scannedCode}}" }]
+            }
+          }
+        },
+        {
+          "name": "Suppliers",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{deviceToken}}" }] },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/inventory/suppliers", "host": ["{{baseUrl}}"], "path": ["inventory", "suppliers"] }
+          }
+        },
+        {
+          "name": "Upload product photo",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{deviceToken}}" }] },
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/inventory/uploads", "host": ["{{baseUrl}}"], "path": ["inventory", "uploads"] },
+            "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file", "src": [] }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invoices",
+      "item": [
+        {
+          "name": "Live invoices",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{deviceToken}}" }] },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/invoices?status=live",
+              "host": ["{{baseUrl}}"],
+              "path": ["invoices"],
+              "query": [{ "key": "status", "value": "live" }]
+            }
+          }
+        },
+        {
+          "name": "Invoice detail",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{deviceToken}}" }] },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/invoices/{{invoiceId}}", "host": ["{{baseUrl}}"], "path": ["invoices", "{{invoiceId}}"] }
+          }
+        },
+        {
+          "name": "Add scanned product line",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{deviceToken}}" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/invoices/{{invoiceId}}/lines", "host": ["{{baseUrl}}"], "path": ["invoices", "{{invoiceId}}", "lines"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"42\",\n  \"qty\": 1\n}"
+            },
+            "description": "Invoice must be live; product must exist; duplicate line -> increment qty. Stock deducted at finalization. Respond with updated invoice."
+          }
+        }
+      ]
+    },
+    {
+      "name": "WebSocket: /ws?token (invoice.* events)",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{deviceToken}}" }] },
+        "method": "GET",
+        "url": {
+          "raw": "ws://localhost:8000/ws?token={{deviceToken}}",
+          "protocol": "ws",
+          "host": ["localhost"],
+          "port": "8000",
+          "path": ["ws"],
+          "query": [{ "key": "token", "value": "{{deviceToken}}" }]
+        },
+        "description": "Server pushes: {\"event\": \"invoice.created|invoice.updated|invoice.line_added|invoice.finalized\", \"data\": {\"invoice_id\": \"1041\", ...}}"
+      }
+    }
+  ]
+}
